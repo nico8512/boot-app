@@ -93,6 +93,21 @@
         @keyframes fall {
             to { transform: translateY(105vh); }
         }
+                     /* Split-screen container: onder elkaar op telefoon, naast elkaar op tablet/laptop */
+        #map-wrapper {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 90px; display: flex; flex-direction: column; z-index: 1;
+        }
+        #map { flex: 1; width: 100%; height: 100%; }
+        #ais-panel {
+            display: none; flex: 1; width: 100%; border-top: 3px solid #f59e0b;
+            background: #0f172a; position: relative; box-sizing: border-box;
+        }
+        @media (min-width: 768px) {
+            #map-wrapper { flex-direction: row; }
+            #ais-panel { border-top: none; border-left: 3px solid #f59e0b; padding-top: 118px; }
+        }
+        #ais-frame { width: 100%; height: 100%; border: none; }
+
 
         #storm-overlay {
             position: fixed; inset: 0; background: rgba(185, 28, 28, 0.94); z-index: 9999;
@@ -116,13 +131,21 @@
         <div class="top-buttons">
             <button class="radar-btn" id="radar-toggle">Buienradar: UIT</button>
             <button class="radar-btn" id="sound-toggle" style="border-color: #4ade80; font-size: 11px; padding: 6px 10px;">Alarm geluid: AAN</button>
+                     <button class="radar-btn" id="ais-toggle" style="border-color: #f59e0b; font-size: 11px; padding: 6px 10px;">AIS Kaart: UIT</button>
+
         </div>
     </div>
 
     <div id="speed-limit-popup">🚤 MAX. SNELHEID: <span id="popup-limit-val" style="color:#38bdf8; font-size:18px;">5</span> KM/U</div>
     <div id="bridge-alert">⚠️ LAGE BRUG IN DE BUURT: <span id="bridge-alert-text"></span></div>
 
-    <div id="map"></div>
+        <div id="map-wrapper">
+        <div id="map"></div>
+        <div id="ais-panel">
+            <iframe id="ais-frame" title="Live AIS Schepen" loading="lazy"></iframe>
+        </div>
+    </div>
+
 
     <div class="bottom-bar">
         <div class="dash-box" id="speed-box">
@@ -268,11 +291,11 @@
             iconSize: L.point(18, 18), iconAnchor: L.point(9, 9)
         });
         const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(map);
-
         let windArrowsGroup = L.layerGroup().addTo(map);
         function drawWindArrowsOnMap(lat, lon, windDeg, windKmh) {
             windArrowsGroup.clearLayers();
             if (windDeg === null || windDeg === undefined || isNaN(windDeg)) return;
+     
 
             let arrowColor = '#38bdf8';
             if (windKmh >= 50) arrowColor = '#ef4444';
@@ -331,6 +354,34 @@
             soundEnabled = !soundEnabled;
             this.textContent = soundEnabled ? 'Alarm geluid: AAN' : 'Alarm geluid: UIT';
             this.style.borderColor = soundEnabled ? '#4ade80' : '#94a3b8';
+        });
+        // Split-screen AIS Kaart aan/uit
+        let aisActive = false;
+        const aisBtn = document.getElementById('ais-toggle');
+        const aisPanel = document.getElementById('ais-panel');
+        const aisFrame = document.getElementById('ais-frame');
+
+                  function updateAisMapLocation() {
+            if (!aisActive) return;
+            const mtHost = 'https://' + 'www.' + 'marinetraffic.com';
+            aisFrame.src = mtHost + '/en/ais/embed/zoom:14/centery:' + currentLat.toFixed(5) + '/centerx:' + currentLon.toFixed(5) + '/maptype:3/shownames:true/mmsi:0/shipid:0/fleet:/fleet_id:/vtypes:/showmenu:false/remember:false';
+        }
+
+
+        aisBtn.addEventListener('click', () => {
+            aisActive = !aisActive;
+            if (aisActive) {
+                aisPanel.style.display = 'block';
+                aisBtn.textContent = 'AIS Kaart: AAN';
+                aisBtn.style.background = '#d97706';
+                updateAisMapLocation();
+            } else {
+                aisPanel.style.display = 'none';
+                aisBtn.textContent = 'AIS Kaart: UIT';
+                aisBtn.style.background = '#1e293b';
+                aisFrame.src = '';
+            }
+            setTimeout(() => { map.invalidateSize(); }, 250);
         });
 
         let radarLayer = null;
@@ -416,6 +467,8 @@
 
                 boatMarker.setLatLng([currentLat, currentLon]);
                 map.panTo([currentLat, currentLon]);
+                                if (aisActive && !aisFrame.src) updateAisMapLocation();
+
 
                 checkWeather(currentLat, currentLon);
                 checkWaterConditions(currentLat, currentLon);
