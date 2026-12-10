@@ -2,421 +2,557 @@
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Boot Navigatie BE/NL</title>
-        <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="manifest.json">
+        <link rel="apple-touch-icon" id="ios-app-icon" href="">
+    <link rel="icon" id="browser-app-icon" type="image/png" href="">
+
     <link rel="stylesheet" href="leaflet.css" />
     <style>
-        body, html {
-            margin: 0;
-            padding: 0;
-            height: 100%;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #0f172a;
-            overflow: hidden;
-        }
-        #map {
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+        #map { width: 100%; height: 100%; z-index: 1; }
 
-        /* Bovenste balk */
         .top-bar {
-            position: absolute;
-            top: 12px;
-            left: 55px;
-            right: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
+            position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
             pointer-events: none;
-            z-index: 1000;
-            gap: 10px;
         }
         .status-card {
-            background: rgba(15, 23, 42, 0.92);
-            color: #ffffff;
-            padding: 10px 14px;
-            border-radius: 10px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            pointer-events: auto;
-            max-width: 340px;
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+            padding: 10px 12px; border-radius: 12px; backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            pointer-events: auto; max-width: 65%;
         }
-        #water-icon {
-            font-size: 20px;
-        }
-        #water-title {
-            font-weight: 700;
-            font-size: 13px;
-            color: #4ade80;
-        }
-        #water-details {
-            font-size: 11px;
-            color: #cbd5e1;
-            margin-top: 2px;
-        }
+        .status-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .status-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; line-height: 1.3; }
 
+        .top-buttons { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
         .radar-btn {
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 12px;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-            pointer-events: auto;
-            transition: background 0.2s;
+            background: #1e293b; color: white; border: 2px solid #38bdf8;
+            padding: 8px 10px; border-radius: 12px; font-weight: 700; font-size: 12px;
+            cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4); text-align: center;
         }
-        .radar-btn.active {
-            background: #16a34a;
+        .radar-btn.active { background: #0284c7; border-color: #7dd3fc; }
+
+        #speed-limit-popup {
+            position: absolute; top: 92px; left: 50%; transform: translateX(-50%); z-index: 1002;
+            background: rgba(15, 23, 42, 0.96); color: white; padding: 12px 18px;
+            border-radius: 14px; border: 3px solid #38bdf8; display: none;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6); text-align: center;
+            font-size: 15px; font-weight: 800; white-space: nowrap;
         }
 
-        /* Onderste dashboard */
+        #bridge-alert {
+            position: absolute; top: 92px; left: 10px; right: 10px; z-index: 1001;
+            background: rgba(185, 28, 28, 0.96); color: white; padding: 10px 14px;
+            border-radius: 12px; border: 2px solid #fca5a5; display: none;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.5); font-size: 13px; font-weight: 700;
+        }
+
         .bottom-bar {
-            position: absolute;
-            bottom: 16px;
-            left: 12px;
-            right: 12px;
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 10px;
-            z-index: 1000;
-            pointer-events: none;
+            position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 1000;
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+            background: rgba(15, 23, 42, 0.94); padding: 8px; border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.15); backdrop-filter: blur(8px);
+        }
+        @media (min-width: 768px) {
+            .bottom-bar { grid-template-columns: repeat(6, 1fr); }
         }
         .dash-box {
-            background: rgba(15, 23, 42, 0.92);
-            color: #ffffff;
-            padding: 10px 8px;
-            border-radius: 12px;
-            text-align: center;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            pointer-events: auto;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            background: rgba(30, 41, 59, 0.85); border-radius: 10px; padding: 6px 4px;
+            text-align: center; color: white; display: flex; flex-direction: column; justify-content: center;
         }
-        .dash-value {
-            font-size: 20px;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-        .dash-label {
-            font-size: 11px;
-            color: #94a3b8;
-            margin-top: 2px;
-        }
-        .speed-controls {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
+        .dash-box.speeding { background: #b91c1c; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
+        .dash-value { font-size: 18px; font-weight: 800; line-height: 1.1; }
+        .dash-subval { font-size: 10px; color: #38bdf8; font-weight: 600; margin-top: 2px; }
+        .dash-label { font-size: 10px; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+
+        .speed-controls { display: flex; align-items: center; justify-content: center; gap: 6px; }
         .ctrl-btn {
-            background: #334155;
-            color: white;
-            border: none;
-            width: 26px;
-            height: 26px;
-            border-radius: 6px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
+            background: #334155; color: white; border: none; width: 24px; height: 24px;
+            border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer;
         }
-        .ctrl-btn:active {
-            background: #475569;
+        #wind-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-left: 3px; }
+        /* Windpijlen & Regen-effect op de kaart */
+        .wind-arrow-marker {
+            font-size: 24px; font-weight: 900; text-shadow: 0 2px 5px rgba(0,0,0,0.85);
+            pointer-events: none; transition: transform 0.5s ease;
         }
-        #wind-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background-color: #64748b;
-            display: inline-block;
+        #rain-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 600;
+            display: none; overflow: hidden;
+        }
+        .rain-drop {
+            position: absolute; top: -20px; width: 2px; height: 18px;
+            background: linear-gradient(to bottom, rgba(56, 189, 248, 0), rgba(125, 211, 252, 0.9));
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            to { transform: translateY(105vh); }
         }
 
-        /* Storm waarschuwing overlay */
         #storm-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(127, 29, 29, 0.88);
-            z-index: 2000;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-            color: white;
-            text-align: center;
-            padding: 20px;
-            box-sizing: border-box;
+            position: fixed; inset: 0; background: rgba(185, 28, 28, 0.94); z-index: 9999;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            color: white; text-align: center; padding: 20px;
         }
-        #storm-overlay h2 {
-            font-size: 26px;
-            margin: 0 0 10px 0;
-        }
-        #storm-overlay button {
-            margin-top: 20px;
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: bold;
-            border: none;
-            border-radius: 8px;
-            background: white;
-            color: #7f1d1d;
-            cursor: pointer;
+        .dismiss-btn {
+            background: white; color: #b91c1c; border: none; padding: 14px 28px;
+            font-size: 18px; font-weight: 800; border-radius: 12px; cursor: pointer; margin-top: 20px;
         }
     </style>
 </head>
 <body>
+    <div id="rain-overlay"></div>
+
+    <div class="top-bar">
+        <div class="status-card">
+            <div class="status-title"><span id="water-icon">⏳</span> <span id="water-title">Uitvaart-check laden...</span></div>
+            <div class="status-sub" id="water-details">Locatie & watercondities ophalen...</div>
+        </div>
+        <div class="top-buttons">
+            <button class="radar-btn" id="radar-toggle">Buienradar: UIT</button>
+            <button class="radar-btn" id="sound-toggle" style="border-color: #4ade80; font-size: 11px; padding: 6px 10px;">Alarm geluid: AAN</button>
+        </div>
+    </div>
+
+    <div id="speed-limit-popup">🚤 MAX. SNELHEID: <span id="popup-limit-val" style="color:#38bdf8; font-size:18px;">5</span> KM/U</div>
+    <div id="bridge-alert">⚠️ LAGE BRUG IN DE BUURT: <span id="bridge-alert-text"></span></div>
 
     <div id="map"></div>
 
-    <!-- Bovenste balk: Uitvaart-check & Buienradar -->
-    <div class="top-bar">
-        <div class="status-card">
-            <span id="water-icon">⚓</span>
-            <div>
-                <div id="water-title">Uitvaart-check: Laden...</div>
-                <div id="water-details">Meetstation & stroming zoeken...</div>
-            </div>
-        </div>
-        <button id="radar-toggle" class="radar-btn">Buienradar: UIT</button>
-    </div>
-
-       <!-- Onderste balk: Dashboard -->
     <div class="bottom-bar">
-        <div class="dash-box">
+        <div class="dash-box" id="speed-box">
             <div class="dash-value" id="current-speed">0.0</div>
+            <div class="dash-subval" id="speed-status">OK</div>
             <div class="dash-label">Snelheid (km/u)</div>
         </div>
         <div class="dash-box">
             <div class="speed-controls">
                 <button class="ctrl-btn" onclick="changeMaxSpeed(-1)">-</button>
-                <span class="dash-value" id="max-speed">14</span>
+                <span class="dash-value" id="max-speed">12</span>
                 <button class="ctrl-btn" onclick="changeMaxSpeed(1)">+</button>
             </div>
+            <div class="dash-subval" id="waterway-limit">Handmatig</div>
             <div class="dash-label">Max km/u</div>
         </div>
         <div class="dash-box">
             <div class="dash-value" id="compass-heading">--°</div>
-            <div class="dash-label">Koers / Kompas</div>
+            <div class="dash-subval">GPS Koers</div>
+            <div class="dash-label">Kompas</div>
         </div>
         <div class="dash-box">
-            <div class="dash-value">
-                <span id="wind-speed">--</span>
-                <span id="wind-dot"></span>
+            <div class="dash-value" style="font-size: 15px;">
+                <span id="wind-dir">--</span> <span id="wind-speed">--</span><span id="wind-dot"></span>
             </div>
-            <div class="dash-label">Wind (km/u)</div>
+            <div class="dash-subval" id="wind-gusts">Stoten: -- km/u</div>
+            <div class="dash-label">Wind (komt uit)</div>
         </div>
         <div class="dash-box">
             <div class="speed-controls">
                 <button class="ctrl-btn" onclick="changeDraft(-0.10)">-</button>
-                <span class="dash-value" style="color: #4ade80;" id="boat-draft-display">1,20 m</span>
+                <span class="dash-value" style="color: #4ade80; font-size: 15px;" id="boat-draft-display">1,20 m</span>
                 <button class="ctrl-btn" onclick="changeDraft(0.10)">+</button>
             </div>
-            <div class="dash-label">Diepgang boot</div>
+            <div class="dash-subval">Kiel + 30cm</div>
+            <div class="dash-label">Diepgang</div>
+        </div>
+        <div class="dash-box">
+            <div class="speed-controls">
+                <button class="ctrl-btn" onclick="changeBoatHeight(-0.10)">-</button>
+                <span class="dash-value" style="color: #fbbf24; font-size: 15px;" id="boat-height-display">2,40 m</span>
+                <button class="ctrl-btn" onclick="changeBoatHeight(0.10)">+</button>
+            </div>
+            <div class="dash-subval" id="nearest-bridge">Bruggen: OK</div>
+            <div class="dash-label">Doorvaarthoogte</div>
         </div>
     </div>
 
-
-    <!-- Storm Overlay -->
     <div id="storm-overlay">
-        <h2>⚠️ STORMWAARSCHUWING</h2>
-        <p id="storm-details">Harde wind gedetecteerd!</p>
-        <button onclick="document.getElementById('storm-overlay').style.display='none'">Begrepen</button>
+        <div style="font-size: 60px;">⚠️</div>
+        <div style="font-size: 28px; font-weight: 900; margin: 10px 0;">STORMWAARSCHUWING</div>
+        <div id="storm-details" style="font-size: 18px;">Harde wind gedetecteerd!</div>
+        <button class="dismiss-btn" onclick="document.getElementById('storm-overlay').style.display='none'">Begrepen</button>
     </div>
 
-    <script src="leaflet.js"></script>
+       <script src="leaflet.js"></script>
     <script>
-        // Instellingen boot
-        let maxSpeed = 14;
+        let maxSpeed = 12;
+        let lastDetectedLimit = null;
         let boatDraft = 1.20;
+        let boatHeight = 2.40;
+        let soundEnabled = true;
+        let lastBeepTime = 0;
         let lastWeatherCheck = 0;
         let lastWaterCheck = 0;
+        let lastOsmCheck = 0;
+        let currentLat = 50.8280;
+                // Genereer automatisch een strak boot- en kompaslogo voor iPhone & browser
+        (function createAppLogo() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
 
-        // Kaart initialiseren (Start op Brussel/NL-BE regio)
-        const defaultLat = 50.85;
-        const defaultLon = 4.35;
-        const map = L.map('map').setView([defaultLat, defaultLon], 12);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 512, 512);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap',
-            maxZoom: 19
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 18;
+            ctx.beginPath();
+            ctx.arc(256, 256, 205, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 34px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('N', 256, 95);
+            ctx.fillText('Z', 256, 442);
+            ctx.fillText('W', 82, 268);
+            ctx.fillText('O', 430, 268);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(135, 290);
+            ctx.lineTo(377, 290);
+            ctx.lineTo(340, 345);
+            ctx.lineTo(172, 345);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(190, 290);
+            ctx.lineTo(220, 235);
+            ctx.lineTo(305, 235);
+            ctx.lineTo(325, 290);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 12;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(145, 375);
+            ctx.quadraticCurveTo(200, 355, 256, 375);
+            ctx.quadraticCurveTo(312, 395, 367, 375);
+            ctx.stroke();
+
+            const logoDataUrl = c.toDataURL('image/png');
+            const iosIcon = document.getElementById('ios-app-icon');
+            const tabIcon = document.getElementById('browser-app-icon');
+            if (iosIcon) iosIcon.href = logoDataUrl;
+            if (tabIcon) tabIcon.href = logoDataUrl;
+        })();
+
+        let currentLon = 3.2649;
+
+        const map = L.map('map', { zoomControl: false }).setView([currentLat, currentLon], 14);
+
+        const osmHost = 'https://' + 'tile.openstreetmap.org';
+        L.tileLayer(osmHost + '/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap', maxZoom: 19
         }).addTo(map);
-                // OpenSeaMap vaarwegmarkeringen (boeien, bruggen, sluizen)
+
         const seaHost = 'https://' + 'tiles.' + 'openseamap.org';
         L.tileLayer(seaHost + '/seamark/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenSeaMap',
-            maxZoom: 19,
-            zIndex: 400
+            attribution: '&copy; OpenSeaMap', maxZoom: 19, zIndex: 400
         }).addTo(map);
 
-        // Boot marker
-        const boatMarker = L.circleMarker([defaultLat, defaultLon], {
-            radius: 8,
-            fillColor: '#2563eb',
-            color: '#ffffff',
-            weight: 2,
-            opacity: 1,
-            fillOpacity: 1
-        }).addTo(map);
+        const boatIcon = L.divIcon({
+            className: 'custom-boat',
+            html: '<div style="width:18px;height:18px;background:#0284c7;border:3px solid white;border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,0.6);"></div>',
+            iconSize: L.point(18, 18), iconAnchor: L.point(9, 9)
+        });
+        const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(map);
 
-        // Buienradar laag (RainViewer live neerslag)
+        let windArrowsGroup = L.layerGroup().addTo(map);
+        function drawWindArrowsOnMap(lat, lon, windDeg, windKmh) {
+            windArrowsGroup.clearLayers();
+            if (windDeg === null || windDeg === undefined || isNaN(windDeg)) return;
+
+            let arrowColor = '#38bdf8';
+            if (windKmh >= 50) arrowColor = '#ef4444';
+            else if (windKmh >= 29) arrowColor = '#f97316';
+
+            const blowRotation = (windDeg + 180) % 360;
+            const offsets = [
+                [0.004, 0], [-0.004, 0], [0, 0.006], [0, -0.006],
+                [0.003, 0.0045], [-0.003, -0.0045], [0.003, -0.0045], [-0.003, 0.0045]
+            ];
+
+            offsets.forEach(off => {
+                const arrowIcon = L.divIcon({
+                    className: 'wind-arrow-box',
+                    html: '<div class="wind-arrow-marker" style="color:' + arrowColor + '; transform: rotate(' + blowRotation + 'deg);">⬇</div>',
+                    iconSize: L.point(24, 24),
+                    iconAnchor: L.point(12, 12)
+                });
+                L.marker([lat + off[0], lon + off[1]], { icon: arrowIcon, interactive: false }).addTo(windArrowsGroup);
+            });
+        }
+
+        let rainInitialized = false;
+        function setRainEffect(isRaining) {
+            const rainEl = document.getElementById('rain-overlay');
+            if (!rainEl) return;
+            if (!rainInitialized) {
+                for (let i = 0; i < 45; i++) {
+                    const drop = document.createElement('div');
+                    drop.className = 'rain-drop';
+                    drop.style.left = Math.random() * 100 + 'vw';
+                    drop.style.animationDuration = (0.55 + Math.random() * 0.4) + 's';
+                    drop.style.animationDelay = (Math.random() * 1.5) + 's';
+                    rainEl.appendChild(drop);
+                }
+                rainInitialized = true;
+            }
+            rainEl.style.display = isRaining ? 'block' : 'none';
+        }
+
+        function playAlertBeep() {
+            if (!soundEnabled || Date.now() - lastBeepTime < 4000) return;
+            lastBeepTime = Date.now();
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+            } catch (e) {}
+        }
+
+        document.getElementById('sound-toggle').addEventListener('click', function() {
+            soundEnabled = !soundEnabled;
+            this.textContent = soundEnabled ? 'Alarm geluid: AAN' : 'Alarm geluid: UIT';
+            this.style.borderColor = soundEnabled ? '#4ade80' : '#94a3b8';
+        });
+
         let radarLayer = null;
         let radarActive = false;
         const radarBtn = document.getElementById('radar-toggle');
-
-                       radarBtn.addEventListener('click', () => {
-            radarActive = !radarActive;
-            if (radarActive) {
-                const wmsHost = 'https://' + 'geoservices.' + 'knmi.nl';
-                const wmsPad = '/wms?' + 'DATASET=RADAR&SERVICE=WMS';
-                radarLayer = L.tileLayer.wms(wmsHost + wmsPad, {
-                    layers: 'RAD_NL25_PCP_CM',
-                    format: 'image/png',
-                    transparent: true,
-                    opacity: 0.65,
-                    zIndex: 500
+        radarBtn.addEventListener('click', () => {
+            if (!radarActive) {
+                const knmiHost = 'https://' + 'geoservices.' + 'knmi.nl';
+                const knmiPad = '/wms?DATASET=RADAR&SERVICE=WMS';
+                radarLayer = L.tileLayer.wms(knmiHost + knmiPad, {
+                    layers: 'RAD_NL25_PCP_CM', format: 'image/png', transparent: true, opacity: 0.65, zIndex: 500
                 }).addTo(map);
+                radarActive = true;
                 radarBtn.textContent = 'Buienradar: AAN';
                 radarBtn.classList.add('active');
             } else {
-                if (radarLayer) {
-                    map.removeLayer(radarLayer);
-                }
+                if (radarLayer) map.removeLayer(radarLayer);
+                radarActive = false;
                 radarBtn.textContent = 'Buienradar: UIT';
                 radarBtn.classList.remove('active');
-                            }
+            }
         });
 
-        // Diepgang aanpassen en uitvaart-check herberekenen
+        function degToCompass(deg) {
+            if (deg === null || deg === undefined || isNaN(deg)) return '--';
+            const dirs = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        function changeMaxSpeed(delta) {
+            maxSpeed = Math.max(1, maxSpeed + delta);
+            document.getElementById('max-speed').textContent = maxSpeed;
+            document.getElementById('waterway-limit').textContent = 'Handmatig';
+        }
+
         function changeDraft(delta) {
             boatDraft = Math.max(0.20, Math.round((boatDraft + delta) * 100) / 100);
             document.getElementById('boat-draft-display').textContent = boatDraft.toFixed(2).replace('.', ',') + ' m';
             lastWaterCheck = 0;
-            checkWaterConditions(defaultLat, defaultLon);
+            checkWaterConditions(currentLat, currentLon);
         }
 
-        // Kompas koers omzetten naar windrichting (N, NO, O, etc.)
+        function changeBoatHeight(delta) {
+            boatHeight = Math.max(0.50, Math.round((boatHeight + delta) * 100) / 100);
+            document.getElementById('boat-height-display').textContent = boatHeight.toFixed(2).replace('.', ',') + ' m';
+            lastOsmCheck = 0;
+            checkBridgesAndSpeedLimit(currentLat, currentLon);
+        }
+
         function updateCompass(heading) {
             const el = document.getElementById('compass-heading');
             if (heading === null || heading === undefined || isNaN(heading)) {
                 el.textContent = '--°';
                 return;
             }
-            const richtingen = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
-            const index = Math.round(heading / 45) % 8;
-            el.textContent = richtingen[index] + ' ' + Math.round(heading) + '°';
+            el.textContent = degToCompass(heading) + ' ' + Math.round(heading) + '°';
         }
 
-
-        // Max snelheid aanpassen
-        function changeMaxSpeed(delta) {
-            maxSpeed = Math.max(1, maxSpeed + delta);
-            document.getElementById('max-speed').textContent = maxSpeed;
-        }
-
-          // GPS positie en snelheid volgen
         if ('geolocation' in navigator) {
             navigator.geolocation.watchPosition(pos => {
-                const lat = pos.coords.latitude;
-                const lon = pos.coords.longitude;
+                currentLat = pos.coords.latitude;
+                currentLon = pos.coords.longitude;
                 const speedMs = pos.coords.speed || 0;
                 const speedKmh = speedMs * 3.6;
 
                 updateCompass(pos.coords.heading);
 
                 const speedEl = document.getElementById('current-speed');
+                const speedBox = document.getElementById('speed-box');
+                const speedStatus = document.getElementById('speed-status');
                 speedEl.textContent = speedKmh.toFixed(1);
-                speedEl.style.color = speedKmh > maxSpeed ? '#ef4444' : '#ffffff';
 
-                boatMarker.setLatLng([lat, lon]);
-                map.panTo([lat, lon]);
+                if (speedKmh > maxSpeed) {
+                    speedBox.classList.add('speeding');
+                    speedStatus.textContent = 'TE SNEL! (Max ' + maxSpeed + ')';
+                    speedStatus.style.color = '#fef08a';
+                    playAlertBeep();
+                } else {
+                    speedBox.classList.remove('speeding');
+                    speedStatus.textContent = 'Binnen limiet';
+                    speedStatus.style.color = '#4ade80';
+                }
 
-                checkWeather(lat, lon);
-                checkWaterConditions(lat, lon);
-            }, err => {
-                console.warn('GPS wacht op signaal:', err);
-            }, { enableHighAccuracy: true });
+                boatMarker.setLatLng([currentLat, currentLon]);
+                map.panTo([currentLat, currentLon]);
+
+                checkWeather(currentLat, currentLon);
+                checkWaterConditions(currentLat, currentLon);
+                checkBridgesAndSpeedLimit(currentLat, currentLon);
+            }, err => { console.warn('GPS:', err); }, { enableHighAccuracy: true });
         }
 
-        // Actuele wind ophalen
         function checkWeather(lat, lon) {
             if (Date.now() - lastWeatherCheck < 120000) return;
-
             const basis = 'https://' + 'api.' + 'open-meteo.com';
             const pad = '/v1/' + 'forecast' + '?latitude=';
-            const weatherUrl = basis + pad + lat + '&longitude=' + lon + '&current_weather=true';
+            const url = basis + pad + lat + '&longitude=' + lon + '&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,rain';
 
-            fetch(weatherUrl)
-                .then(res => {
-                    if (!res.ok) throw new Error('Weerdata niet beschikbaar');
-                    return res.json();
-                })
+            fetch(url)
+                .then(res => res.json())
                 .then(data => {
                     lastWeatherCheck = Date.now();
-                    const windKmh = data.current_weather.windspeed;
-                    document.getElementById('wind-speed').textContent = Math.round(windKmh);
-                    const dot = document.getElementById('wind-dot');
+                    const w = data.current;
+                    const windKmh = Math.round(w.wind_speed_10m);
+                    const gustKmh = Math.round(w.wind_gusts_10m);
+                    const dirText = degToCompass(w.wind_direction_10m);
+                    const rainMm = (w.precipitation || 0) + (w.rain || 0);
 
-                    if (windKmh >= 50) {
+                    document.getElementById('wind-dir').textContent = dirText;
+                    document.getElementById('wind-speed').textContent = windKmh + ' km/u';
+                    document.getElementById('wind-gusts').textContent = 'Stoten: ' + gustKmh + ' km/u';
+
+                    drawWindArrowsOnMap(lat, lon, w.wind_direction_10m, windKmh);
+                    setRainEffect(rainMm > 0);
+
+                    const dot = document.getElementById('wind-dot');
+                    if (windKmh >= 50 || gustKmh >= 65) {
                         dot.style.backgroundColor = '#ef4444';
-                        document.getElementById('storm-details').textContent = 'Windkracht ' + Math.round(windKmh) + ' km/u gedetecteerd!';
+                        document.getElementById('storm-details').textContent = 'Wind uit ' + dirText + ': ' + windKmh + ' km/u (stoten ' + gustKmh + ' km/u)!';
                         document.getElementById('storm-overlay').style.display = 'flex';
-                    } else if (windKmh >= 29) {
+                        playAlertBeep();
+                    } else if (windKmh >= 29 || gustKmh >= 45) {
                         dot.style.backgroundColor = '#f97316';
                     } else {
                         dot.style.backgroundColor = '#22c55e';
                     }
                 })
-                .catch(err => {
-                    console.error('Wind fout:', err);
-                    document.getElementById('wind-speed').textContent = 'Offline';
-                });
+                .catch(() => { document.getElementById('wind-speed').textContent = 'Offline'; });
         }
 
-        // Watercondities / Uitvaart-check ophalen
+        function checkBridgesAndSpeedLimit(lat, lon) {
+            if (Date.now() - lastOsmCheck < 180000) return;
+            const overpassHost = 'https://' + 'overpass-api.de';
+            const overpassPath = '/api/' + 'interpreter';
+            const query = '[out:json][timeout:10];(way(around:1500,' + lat + ',' + lon + ')["bridge"]["maxheight"];way(around:300,' + lat + ',' + lon + ')["waterway"]["maxspeed"];);out tags;';
+
+            fetch(overpassHost + overpassPath, {
+                method: 'POST',
+                body: 'data=' + encodeURIComponent(query)
+            })
+                .then(res => res.json())
+                .then(data => {
+                    lastOsmCheck = Date.now();
+                    let lowestBridge = null;
+                    let detectedLimit = null;
+                    const items = Array.isArray(data.elements) ? data.elements : new Array();
+
+                    items.forEach(el => {
+                        const tags = el.tags || {};
+                        if (tags.bridge && tags.maxheight) {
+                            const h = parseFloat(tags.maxheight.replace(',', '.'));
+                            if (!isNaN(h) && (lowestBridge === null || h < lowestBridge.height)) {
+                                lowestBridge = { height: h, name: tags.name || 'Brug in de buurt' };
+                            }
+                        }
+                        if (tags.waterway && tags.maxspeed) {
+                            const spd = parseInt(tags.maxspeed, 10);
+                            if (!isNaN(spd)) detectedLimit = spd;
+                        }
+                    });
+
+                    const limitLabel = document.getElementById('waterway-limit');
+                    if (detectedLimit) {
+                        maxSpeed = detectedLimit;
+                        document.getElementById('max-speed').textContent = maxSpeed;
+                        limitLabel.textContent = 'Vaarweg: ' + maxSpeed + ' km/u';
+                        limitLabel.style.color = '#4ade80';
+
+                        if (lastDetectedLimit !== detectedLimit) {
+                            lastDetectedLimit = detectedLimit;
+                            const popup = document.getElementById('speed-limit-popup');
+                            document.getElementById('popup-limit-val').textContent = detectedLimit;
+                            popup.style.display = 'block';
+                            setTimeout(() => { popup.style.display = 'none'; }, 6000);
+                        }
+                    } else {
+                        limitLabel.textContent = 'Handmatig (geen data)';
+                        limitLabel.style.color = '#38bdf8';
+                    }
+
+                    const alertBox = document.getElementById('bridge-alert');
+                    const nearestEl = document.getElementById('nearest-bridge');
+                    if (lowestBridge) {
+                        const hStr = lowestBridge.height.toFixed(2).replace('.', ',');
+                        nearestEl.textContent = 'Brug: ' + hStr + ' m';
+                        if (lowestBridge.height <= boatHeight) {
+                            alertBox.style.display = 'block';
+                            document.getElementById('bridge-alert-text').textContent = lowestBridge.name + ' (' + hStr + ' m) is lager dan jouw boot (' + boatHeight.toFixed(2).replace('.', ',') + ' m)!';
+                            playAlertBeep();
+                        } else {
+                            alertBox.style.display = 'none';
+                        }
+                    } else {
+                        nearestEl.textContent = 'Geen hoogte-data';
+                        alertBox.style.display = 'none';
+                    }
+                })
+                .catch(() => {});
+        }
+
         function checkWaterConditions(lat, lon) {
             if (Date.now() - lastWaterCheck < 300000) return;
-
             const marineBasis = 'https://' + 'marine-api.' + 'open-meteo.com';
             const marinePad = '/v1/' + 'marine' + '?latitude=';
-            const marineUrl = marineBasis + marinePad + lat + '&longitude=' + lon + '&current=wave_height,ocean_current_velocity';
+            const url = marineBasis + marinePad + lat + '&longitude=' + lon + '&current=wave_height,ocean_current_velocity';
             const detailsEl = document.getElementById('water-details');
             const iconEl = document.getElementById('water-icon');
             const titleEl = document.getElementById('water-title');
 
-            fetch(marineUrl)
-                .then(res => {
-                    if (!res.ok) throw new Error('Geen zeedata (binnenwater)');
-                    return res.json();
-                })
+            fetch(url)
+                .then(res => { if (!res.ok) throw new Error(); return res.json(); })
                 .then(data => {
                     lastWaterCheck = Date.now();
                     if (data && data.current && data.current.wave_height !== null) {
                         const currentKmh = (data.current.ocean_current_velocity || 0) * 3.6;
                         const waveM = data.current.wave_height || 0;
-                        const safeDepth = waveM < 0.8;
-
-                        iconEl.textContent = safeDepth ? '✅' : '⚠️';
-                        titleEl.textContent = safeDepth ? 'Veilig uitvaren (Kust/Open water)' : 'Let op waterstand / golfslag';
-                        titleEl.style.color = safeDepth ? '#4ade80' : '#f87171';
-                        detailsEl.textContent = 'Stroming: ' + currentKmh.toFixed(1) + ' km/u | Golfhoogte: ' + waveM.toFixed(2) + ' m | Min. diepte: ' + (boatDraft + 0.30).toFixed(2).replace('.', ',') + ' m';
-                    } else {
-                        throw new Error('Binnenwater');
-                    }
+                        const safe = waveM < 0.8;
+                        iconEl.textContent = safe ? '✅' : '⚠️';
+                        titleEl.textContent = safe ? 'Veilig uitvaren (Kust/Open water)' : 'Let op golfslag';
+                        titleEl.style.color = safe ? '#4ade80' : '#f87171';
+                        detailsEl.textContent = 'Stroming: ' + currentKmh.toFixed(1) + ' km/u | Golf: ' + waveM.toFixed(2) + ' m | Min. diepte: ' + (boatDraft + 0.30).toFixed(2).replace('.', ',') + ' m';
+                    } else { throw new Error(); }
                 })
                 .catch(() => {
                     lastWaterCheck = Date.now();
@@ -425,13 +561,13 @@
                     iconEl.textContent = '✅';
                     titleEl.textContent = 'Binnenwater BE/NL (Diepgang ' + bootDiepteTekst + 'm OK)';
                     titleEl.style.color = '#4ade80';
-                    detailsEl.textContent = 'Min. vereiste diepte: ' + minDiepte + ' m (incl. 30 cm speling) | Controleer plaatselijke peilschaal bij sluizen';
+                    detailsEl.textContent = 'Min. vereiste diepte: ' + minDiepte + ' m (incl. 30 cm speling) | Let op peilschaal';
                 });
         }
 
-        // Direct uitvoeren bij opstarten
-        checkWeather(defaultLat, defaultLon);
-        checkWaterConditions(defaultLat, defaultLon);
+        checkWeather(currentLat, currentLon);
+        checkWaterConditions(currentLat, currentLon);
+        checkBridgesAndSpeedLimit(currentLat, currentLon);
     </script>
 </body>
 </html>
