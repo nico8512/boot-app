@@ -287,6 +287,7 @@ const seaHost = 'https://' + 'tiles.' + 'openseamap.org';
 L.tileLayer(seaHost + '/seamark/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenSeaMap', maxZoom: 19, zIndex: 400
 }).addTo(map);
+const windArrowsGroup = L.layerGroup().addTo(map);
 
 const boatIcon = L.divIcon({
   className: 'custom-boat',
@@ -407,12 +408,17 @@ const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(
             const data = await res.json();
 
             radarFrames = data.radar.past.slice(-8);
-
             radarLayers = radarFrames.map(f => L.tileLayer(`${data.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
-                opacity: 0, zIndex: 500
+                opacity: 0, zIndex: 500, maxNativeZoom: 7
             }).addTo(map));
 
+
             radarTimer = setInterval(() => {
+                radarLayers.forEach(l => l.setOpacity(0));
+                radarLayers[radarIndex].setOpacity(0.7);
+                radarIndex = (radarIndex + 1) % radarLayers.length;
+            }, 600);
+                    radarTimer = setInterval(() => {
                 radarLayers.forEach(l => l.setOpacity(0));
                 radarLayers[radarIndex].setOpacity(0.7);
                 radarIndex = (radarIndex + 1) % radarLayers.length;
@@ -420,6 +426,7 @@ const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(
         }
 
         radarBtn.addEventListener('click', () => {
+
             if (!radarActive) {
                 radarActive = true;
                 radarBtn.textContent = 'Buienradar: AAN (Bewegend)';
@@ -477,9 +484,10 @@ const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(
                if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
   const boatSvg = document.getElementById('own-boat-svg');
   if (boatSvg) boatSvg.style.transform = `rotate(${pos.coords.heading}deg)`;
-}
+}            boatMarker.setLatLng([currentLat, currentLon]);
+            const speedMs = pos.coords.speed || 0;
+            const speedKmh = speedMs * 3.6;
 
-                const speedKmh = speedMs * 3.6;
 
                 updateCompass(pos.coords.heading);
 
