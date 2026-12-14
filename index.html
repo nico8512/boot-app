@@ -118,9 +118,13 @@
             background: white; color: #b91c1c; border: none; padding: 14px 28px;
                   }
         .ecdis-tiles { filter: sepia(55%) saturate(220%) hue-rotate(-10deg) brightness(102%) contrast(108%); }
-                #ais-panel { width: 100% !important; background: #fffbe6; }
-        #ais-frame { filter: brightness(135%) contrast(110%) !important; }
-
+#ais-panel { background: #fffbe6; padding-top: 0 !important; }
+#ais-panel > div:first-child { display: none !important; }
+#ais-frame { filter: invert(92%) hue-rotate(185deg) saturate(180%) brightness(105%) contrast(105%) !important; }
+@media (max-width: 768px) {
+  #ais-panel { width: 100% !important; height: 55% !important; left: 0 !important; bottom: 0 !important; }
+  #ais-frame { width: 100% !important; height: 100% !important; }
+}
          </style>
         </head>
          <body>
@@ -417,12 +421,12 @@ const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(
                 radarLayers.forEach(l => l.setOpacity(0));
                 radarLayers[radarIndex].setOpacity(0.7);
                 radarIndex = (radarIndex + 1) % radarLayers.length;
-            }, 600);
+            }, 1500);
                     radarTimer = setInterval(() => {
                 radarLayers.forEach(l => l.setOpacity(0));
                 radarLayers[radarIndex].setOpacity(0.7);
                 radarIndex = (radarIndex + 1) % radarLayers.length;
-            }, 600);
+            }, 1500);
         }
 
         radarBtn.addEventListener('click', () => {
