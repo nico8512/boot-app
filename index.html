@@ -104,7 +104,8 @@
         }
         @media (min-width: 768px) {
             #map-wrapper { flex-direction: row; bottom: 90px; }
-            #ais-panel { border-top: none; border-left: 3px solid #f59e0b; padding-top: 118px; }
+#ais-panel { border-top: none; border-left: 3px solid #f59e0b; padding-top: 118px; }
+
         }
         #ais-frame { width: 100%; height: 100%; border: none; }
 
@@ -115,12 +116,15 @@
         }
         .dismiss-btn {
             background: white; color: #b91c1c; border: none; padding: 14px 28px;
-            font-size: 18px; font-weight: 800; border-radius: 12px; cursor: pointer; margin-top: 20px;
-        }
-    </style>
-</head>
-<body>
-    <div id="rain-overlay"></div>
+                  }
+        .ecdis-tiles { filter: sepia(55%) saturate(220%) hue-rotate(-10deg) brightness(102%) contrast(108%); }
+        #ais-panel { width: 50% !important; background: #fffbe6; }
+        #ais-frame { filter: invert(92%) hue-rotate(185deg) saturate(180%) brightness(105%) contrast(105%) !important; }
+
+         </style>
+        </head>
+         <body>
+        <div id="rain-overlay"></div>
 
     <div class="top-bar">
         <div class="status-card">
@@ -274,23 +278,29 @@
 
         const map = L.map('map', { zoomControl: false }).setView([currentLat, currentLon], 14);
 
-        const osmHost = 'https://' + 'tile.openstreetmap.org';
-        L.tileLayer(osmHost + '/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap', maxZoom: 19
-        }).addTo(map);
+const osmHost = 'https://' + 'tile.openstreetmap.org';
+L.tileLayer(osmHost + '/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap', maxZoom: 19, className: 'ecdis-tiles'
+}).addTo(map);
 
-        const seaHost = 'https://' + 'tiles.' + 'openseamap.org';
-        L.tileLayer(seaHost + '/seamark/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenSeaMap', maxZoom: 19, zIndex: 400
-        }).addTo(map);
+const seaHost = 'https://' + 'tiles.' + 'openseamap.org';
+L.tileLayer(seaHost + '/seamark/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenSeaMap', maxZoom: 19, zIndex: 400
+}).addTo(map);
 
-        const boatIcon = L.divIcon({
-            className: 'custom-boat',
-            html: '<div style="width:18px;height:18px;background:#0284c7;border:3px solid white;border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,0.6);"></div>',
-            iconSize: L.point(18, 18), iconAnchor: L.point(9, 9)
-        });
-        const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(map);
-        let windArrowsGroup = L.layerGroup().addTo(map);
+const boatIcon = L.divIcon({
+  className: 'custom-boat',
+  html: `
+    <svg id="own-boat-svg" width="40" height="60" viewBox="0 0 40 60" style="transform-origin: 20px 30px;">
+      <line x1="20" y1="0" x2="20" y2="20" stroke="#00e676" stroke-width="2.5" />
+      <polygon points="20,18 11,44 29,44" fill="#00e676" stroke="#003300" stroke-width="1.5" />
+    </svg>
+  `,
+  iconSize: L.point(40, 60),
+  iconAnchor: L.point(20, 30)
+});
+const boatMarker = L.marker([currentLat, currentLon], { icon: boatIcon }).addTo(map);
+
         function drawWindArrowsOnMap(lat, lon, windDeg, windKmh) {
             windArrowsGroup.clearLayers();
             if (windDeg === null || windDeg === undefined || isNaN(windDeg)) return;
@@ -360,10 +370,11 @@
         const aisPanel = document.getElementById('ais-panel');
         const aisFrame = document.getElementById('ais-frame');
 
-                  function updateAisMapLocation() {
+                        function updateAisMapLocation() {
             if (!aisActive) return;
             const mtHost = 'https://' + 'www.' + 'marinetraffic.com';
-            aisFrame.src = mtHost + '/en/ais/embed/zoom:14/centery:' + currentLat.toFixed(5) + '/centerx:' + currentLon.toFixed(5) + '/maptype:3/shownames:true/mmsi:0/shipid:0/fleet:/fleet_id:/vtypes:/showmenu:false/remember:false';
+            aisFrame.src = mtHost + '/en/ais/embed/zoom:14/centery:' + currentLat.toFixed(5) + '/centerx:' + currentLon.toFixed(5) + '/maptype:1/shownames:true/mmsi:0/shipid:0/fleet:/fleet_id:/vtype:/showmenu:false/remember:false';
+
         }
 
 
@@ -383,22 +394,42 @@
             setTimeout(() => { map.invalidateSize(); }, 250);
         });
 
-        let radarLayer = null;
+               let radarFrames = [];
+        let radarLayers = [];
+        let radarIndex = 0;
+        let radarTimer = null;
         let radarActive = false;
         const radarBtn = document.getElementById('radar-toggle');
+
+        async function startRadarAnimatie() {
+                 const rvApi = 'https://' + 'api.rainviewer.com';
+            const res = await fetch(rvApi + '/public/weather-maps.json');
+            const data = await res.json();
+
+            radarFrames = data.radar.past.slice(-8);
+
+            radarLayers = radarFrames.map(f => L.tileLayer(`${data.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+                opacity: 0, zIndex: 500
+            }).addTo(map));
+
+            radarTimer = setInterval(() => {
+                radarLayers.forEach(l => l.setOpacity(0));
+                radarLayers[radarIndex].setOpacity(0.7);
+                radarIndex = (radarIndex + 1) % radarLayers.length;
+            }, 600);
+        }
+
         radarBtn.addEventListener('click', () => {
             if (!radarActive) {
-                const knmiHost = 'https://' + 'geoservices.' + 'knmi.nl';
-                const knmiPad = '/wms?DATASET=RADAR&SERVICE=WMS';
-                radarLayer = L.tileLayer.wms(knmiHost + knmiPad, {
-                    layers: 'RAD_NL25_PCP_CM', format: 'image/png', transparent: true, opacity: 0.65, zIndex: 500
-                }).addTo(map);
                 radarActive = true;
-                radarBtn.textContent = 'Buienradar: AAN';
+                radarBtn.textContent = 'Buienradar: AAN (Bewegend)';
                 radarBtn.classList.add('active');
+                startRadarAnimatie();
             } else {
-                if (radarLayer) map.removeLayer(radarLayer);
                 radarActive = false;
+                clearInterval(radarTimer);
+                radarLayers.forEach(l => map.removeLayer(l));
+                radarLayers = [];
                 radarBtn.textContent = 'Buienradar: UIT';
                 radarBtn.classList.remove('active');
             }
@@ -443,7 +474,11 @@
             navigator.geolocation.watchPosition(pos => {
                 currentLat = pos.coords.latitude;
                 currentLon = pos.coords.longitude;
-                const speedMs = pos.coords.speed || 0;
+               if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
+  const boatSvg = document.getElementById('own-boat-svg');
+  if (boatSvg) boatSvg.style.transform = `rotate(${pos.coords.heading}deg)`;
+}
+
                 const speedKmh = speedMs * 3.6;
 
                 updateCompass(pos.coords.heading);
@@ -510,7 +545,8 @@
                         dot.style.backgroundColor = '#22c55e';
                     }
                 })
-                .catch(() => { document.getElementById('wind-speed').textContent = 'Offline'; });
+                       .catch((err) => { console.error(err); if (document.getElementById('wind-speed').textContent.includes('Laden')) document.getElementById('wind-speed').textContent = 'Offline'; });
+
         }
 
         function checkBridgesAndSpeedLimit(lat, lon) {
